@@ -24,6 +24,8 @@ final class GS_ICT_Login_Security {
         $s = self::settings();
         if ( $s['xmlrpc'] ) { add_filter( 'xmlrpc_enabled', '__return_false', PHP_INT_MAX ); }
         add_filter( 'authenticate', array( __CLASS__, 'guard' ), 45, 3 );
+        add_action( 'login_init', array( __CLASS__, 'guard_login_endpoint' ), 1 );
+        add_action( 'init', array( __CLASS__, 'guard_xmlrpc_endpoint' ), 1 );
         add_action( 'wp_login_failed', array( __CLASS__, 'failure' ), 20, 2 );
         add_action( 'login_enqueue_scripts', array( __CLASS__, 'assets' ) );
         add_action( 'login_form', array( __CLASS__, 'widget' ) );
@@ -48,6 +50,18 @@ final class GS_ICT_Login_Security {
         return $ip && ! in_array( $ip, self::ips( $s['allow'] ), true ) &&
             ( in_array( $ip, self::ips( $s['block'] ), true ) ||
               ( $s['enabled'] && get_transient( self::key( 'block', $ip ) ) ) );
+    }
+
+    public static function guard_login_endpoint() {
+        if ( self::blocked( self::ip(), self::settings() ) ) {
+            wp_die( 'Inloggen tijdelijk niet mogelijk vanaf dit IP-adres.', 'Loginbeveiliging', array( 'response' => 429 ) );
+        }
+    }
+
+    public static function guard_xmlrpc_endpoint() {
+        if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST && self::blocked( self::ip(), self::settings() ) ) {
+            wp_die( 'Toegang tijdelijk niet mogelijk vanaf dit IP-adres.', 'Loginbeveiliging', array( 'response' => 429 ) );
+        }
     }
 
     public static function source() {
@@ -83,6 +97,9 @@ final class GS_ICT_Login_Security {
         $s = self::settings();
         $ip = self::ip();
         if ( self::blocked( $ip, $s ) ) { return self::deny( 'Inloggen tijdelijk niet mogelijk vanaf dit IP-adres.' ); }
+        if ( $s['turnstile'] && ! self::interactive() && ! ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+            return self::deny( 'Log in via de standaard WordPress-inlogpagina om de botcontrole af te ronden.' );
+        }
         if ( $s['turnstile'] && self::interactive() && ! self::$checked ) {
             $token = $_POST['cf-turnstile-response'] ?? '';
             if ( ! is_string( $token ) || strlen( $token ) > 2048 || '' === $token ) { return self::deny( 'Rond de botcontrole af en probeer opnieuw.' ); }
@@ -114,6 +131,10 @@ final class GS_ICT_Login_Security {
             }
         }
         if ( $s['distributed'] ) {
+            $account = strtolower( trim( (string) $username ) );
+            if ( $account !== '' && self::count( 'account', $account, 60 ) === 5 ) {
+                GS_ICT_Audit_Log::log( 'login_account_attack_detected', 'Minstens 5 mislukte logins voor dezelfde opgegeven gebruikersnaam binnen een uur.', 'warning' );
+            }
             $n = self::count( 'site', 'all', 60 );
             if ( $n === 10 ) {
                 GS_ICT_Audit_Log::log( 'login_attack_detected', 'Minstens 10 mislukte logins binnen een uur. Mogelijke gedistribueerde aanval.', 'warning' );
@@ -124,7 +145,7 @@ final class GS_ICT_Login_Security {
     public static function generic_error( $error ) {
         // Preserve actionable bot/lockout and second-factor messages.
         if ( self::$denied || ( $_REQUEST['action'] ?? '' ) === 'gs_ict_2fa' ) { return $error; }
-        if ( ! empty( $_POST['log'] ) ) { return 'Inloggen mislukt. Controleer je gegevens en probeer opnieuw.'; }
+        if ( ( $_REQUEST['action'] ?? 'login' ) === 'login' && ! empty( $_POST['log'] ) ) { return 'Inloggen mislukt. Controleer je gegevens en probeer opnieuw.'; }
         return $error;
     }
 
@@ -157,6 +178,9 @@ final class GS_ICT_Login_Security {
     public static function save() {
         self::auth( 'gs_ict_login_settings' );
         $s = self::settings();
+        foreach ( array( 'sitekey', 'secret', 'block', 'allow', 'limit', 'window', 'duration' ) as $field ) {
+            if ( isset( $_POST[$field] ) && ! is_string( $_POST[$field] ) ) { wp_die( 'Ongeldige invoer.' ); }
+        }
         foreach ( array( 'enabled', 'distributed', 'xmlrpc', 'generic', 'turnstile' ) as $key ) {
             $s[$key] = isset( $_POST[$key] ) ? 1 : 0;
         }
@@ -165,6 +189,11 @@ final class GS_ICT_Login_Security {
         }
         foreach ( array( 'block', 'allow' ) as $key ) {
             $s[$key] = implode( "\n", self::ips( wp_unslash( $_POST[$key] ?? '' ) ) );
+        }
+        foreach ( array( 'block', 'allow' ) as $key ) {
+            foreach ( preg_split( '/\s+/', trim( wp_unslash( $_POST[$key] ?? '' ) ) ) as $value ) {
+                if ( $value !== '' && ! self::ip( $value ) ) { wp_die( 'Ongeldig IP-adres: ' . esc_html( $value ) ); }
+            }
         }
         $s['sitekey'] = sanitize_text_field( wp_unslash( $_POST['sitekey'] ?? '' ) );
         $secret = sanitize_text_field( wp_unslash( $_POST['secret'] ?? '' ) );
@@ -213,7 +242,7 @@ final class GS_ICT_Login_Security {
         <form class="gs-ict-panel" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
         <input type="hidden" name="action" value="gs_ict_login_settings"><?php wp_nonce_field( 'gs_ict_login_settings' ); ?>
         <h2>Brute-forcebeveiliging</h2>
-        <?php foreach ( array( 'enabled' => 'Automatische tijdelijke IP-blokkades', 'distributed' => 'Waarschuwen bij 10 mislukte logins binnen een uur', 'xmlrpc' => 'XML-RPC-authenticatie uitschakelen', 'generic' => 'Algemene loginfoutmeldingen' ) as $key => $label ) : ?>
+        <?php foreach ( array( 'enabled' => 'Automatische tijdelijke IP-blokkades', 'distributed' => 'Waarschuwen bij 10 mislukte logins per site of 5 per opgegeven account binnen een uur', 'xmlrpc' => 'XML-RPC-authenticatie uitschakelen', 'generic' => 'Algemene loginfoutmeldingen' ) as $key => $label ) : ?>
         <p><label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" value="1" <?php checked( $s[$key] ); ?>> <?php echo esc_html( $label ); ?></label></p>
         <?php endforeach; ?>
         <?php foreach ( array( 'limit' => 'Maximaal aantal pogingen', 'window' => 'Tijdvenster in minuten', 'duration' => 'Blokkeerduur in minuten' ) as $key => $label ) : ?>
