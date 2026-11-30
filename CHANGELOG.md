@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 – Login Security & IP Blocking
+- Optionele tijdelijke IP-blokkades, handmatige IPv4/IPv6-blocklist en allowlist.
+- Waarschuwingen bij mislukte logins per account en site; geen automatische accountlockout.
+- Optionele XML-RPC-authenticatiebeperking en server-side Turnstile op wp-login.php.
+- IP blokkeren vanuit auditlog, IP vrijgeven en loginbron registreren.
+- Noodstop via GS_ICT_DISABLE_LOGIN_SECURITY. Nieuwe blokkeerfuncties standaard uit.
+
 ## 0.7.0 – Extra code
 - Nieuw GS ICT-tabblad Extra code toegevoegd.
 - Meerdere snippets voor CSS, JavaScript en HTML kunnen worden opgeslagen.
