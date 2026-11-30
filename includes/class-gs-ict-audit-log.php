@@ -143,7 +143,15 @@ final class GS_ICT_Audit_Log {
                             <td><?php echo esc_html( $user_label ); ?></td>
                             <td><code><?php echo esc_html( $row->event ); ?></code></td>
                             <td><?php echo esc_html( $row->message ); ?></td>
-                            <td><code><?php echo esc_html( $row->ip_address ?: '—' ); ?></code></td>
+                            <td><code><?php echo esc_html( $row->ip_address ?: '—' ); ?></code>
+                            <?php if ( in_array( $row->event, array( 'login_failed', '2fa_failed', 'login_ip_blocked' ), true ) && GS_ICT_Login_Security::ip( $row->ip_address ) && $row->ip_address !== GS_ICT_Login_Security::ip() ) : ?>
+                            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+                                <input type="hidden" name="action" value="gs_ict_block_ip">
+                                <input type="hidden" name="ip" value="<?php echo esc_attr( $row->ip_address ); ?>">
+                                <?php wp_nonce_field( 'gs_ict_block_ip' ); ?>
+                                <button class="button button-small" type="submit">IP blokkeren</button>
+                            </form>
+                            <?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -194,7 +202,7 @@ final class GS_ICT_Audit_Log {
         unset( $error );
         self::log(
             'login_failed',
-            sprintf( 'Mislukte loginpoging voor gebruikersnaam %s.', sanitize_user( $username ) ),
+            sprintf( 'Mislukte loginpoging voor gebruikersnaam %s (%s).', sanitize_user( $username ), GS_ICT_Login_Security::source() ),
             'warning',
             array(),
             0
