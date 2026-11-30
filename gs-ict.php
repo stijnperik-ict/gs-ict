@@ -22,6 +22,7 @@ require_once GS_ICT_DIR . 'includes/class-gs-ict-crypto.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-totp.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-audit-log.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-two-factor.php';
+require_once GS_ICT_DIR . 'includes/class-gs-ict-login-security.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-updates.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-dashboard.php';
 require_once GS_ICT_DIR . 'includes/class-gs-ict-extra-code.php';
@@ -37,6 +38,7 @@ register_activation_hook( __FILE__, function () {
 
 add_action( 'plugins_loaded', function () {
     GS_ICT_Audit_Log::maybe_install();
+    GS_ICT_Login_Security::init();
     GS_ICT_Two_Factor::init();
     GS_ICT_Updates::init();
     GS_ICT_Dashboard::init();
