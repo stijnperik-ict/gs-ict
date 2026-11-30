@@ -4,7 +4,7 @@ Tags: security, two-factor, 2fa, totp, updates
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 
 GS ICT voegt beheerfuncties toe voor WordPress: TOTP-2FA voor administratoraccounts en centrale controle over automatische updates.
@@ -42,6 +42,12 @@ GS ICT voegt beheerfuncties toe voor WordPress: TOTP-2FA voor administratoraccou
 Maak vooraf een back-up en test de plugin bij voorkeur eerst op staging. Als je het enige administratoraccount hebt, bewaar je herstelcodes buiten WordPress.
 
 == Changelog ==
+
+= 0.8.0 =
+* Loginbeveiliging: optionele tijdelijke IP-blokkades, handmatige blocklist en allowlist, aanvalssignalen per account en site, XML-RPC-authenticatie beperken en optionele Cloudflare Turnstile voor wp-login.php.
+* IP blokkeren vanuit het beveiligingslogboek en vrijgeven via Loginbeveiliging.
+* Noodstop: GS_ICT_DISABLE_LOGIN_SECURITY in wp-config.php. Gebruik REMOTE_ADDR alleen als deze het echte client-IP bevat.
+* Nieuwe blokkeerfuncties en Turnstile staan standaard uit; test eerst op staging.
 
 = 0.7.0 =
 * Nieuw tabblad Extra code toegevoegd.
