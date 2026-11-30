@@ -77,7 +77,7 @@ final class GS_ICT_Admin {
         unset( $hook_suffix );
 
         $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-        $plugin_pages = array( 'gs-ict', 'gs-ict-2fa', 'gs-ict-updates', 'gs-ict-extra-code', 'gs-ict-audit-log', 'gs-ict-2fa-setup' );
+        $plugin_pages = array( 'gs-ict', 'gs-ict-2fa', 'gs-ict-updates', 'gs-ict-extra-code', 'gs-ict-login-security', 'gs-ict-audit-log', 'gs-ict-2fa-setup' );
 
         if ( ! in_array( $page, $plugin_pages, true ) ) {
             return;
